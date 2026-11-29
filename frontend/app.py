@@ -265,12 +265,13 @@ with explorer_tab:
             st.info("A correlation heatmap requires multiple numeric features.")
     st.subheader("Missing values by feature")
     missing = data.isna().sum().sort_values(ascending=False)
-    st.dataframe(
-        missing[missing.gt(0)].rename("missing_values").to_frame()
-        if missing.gt(0).any()
-        else pd.DataFrame({"missing_values": [0]}, index=["None"]),
-        width="stretch",
-    )
+    if missing.gt(0).any():
+        st.dataframe(
+            missing[missing.gt(0)].rename("missing_values").to_frame(),
+            width="stretch",
+        )
+    else:
+        st.success("No missing values detected in this dataset.")
 
 with selection_tab:
     st.subheader("Cross-validated benchmark")
