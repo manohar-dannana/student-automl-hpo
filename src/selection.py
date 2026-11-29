@@ -16,8 +16,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVC, SVR
 
-from student_data import (
-    download_student_dataset,
+from .data import (
+    default_student_data_path,
     find_student_file,
     load_student_data,
     make_classification_data,
@@ -29,7 +29,9 @@ Task = Literal["regression", "classification"]
 
 def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     """Create leakage-safe preprocessing for mixed student data."""
-    categorical = X.select_dtypes(include=["object", "category"]).columns
+    categorical = X.select_dtypes(
+        include=["object", "string", "category"]
+    ).columns
     numerical = X.select_dtypes(include=[np.number]).columns
     return ColumnTransformer(
         transformers=[
@@ -152,10 +154,10 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
 
 
 def explain_selection(
-    selected: str,
-    task: Task,
-    X: pd.DataFrame,
-    scores: pd.DataFrame,
+        selected: str,
+        task: Task,
+        X: pd.DataFrame,
+        scores: pd.DataFrame,
 ) -> str:
     """Explain the selection using measured scores and dataset characteristics."""
     row = scores.loc[scores["algorithm"] == selected].iloc[0]
@@ -186,13 +188,13 @@ def explain_selection(
 
 
 def select_algorithm(
-    data_path: str | Path,
-    task: Task = "regression",
-    language: Literal["math", "portuguese"] = "math",
-    include_prior_grades: bool = True,
-    pass_mark: int = 10,
-    folds: int = 5,
-    random_state: int = 42,
+        data_path: str | Path,
+        task: Task = "regression",
+        language: Literal["math", "portuguese"] = "math",
+        include_prior_grades: bool = True,
+        pass_mark: int = 10,
+        folds: int = 5,
+        random_state: int = 42,
 ) -> tuple[str, pd.DataFrame, str]:
     """Evaluate candidates with cross-validation and select the best algorithm."""
     data = load_student_data(data_path, language)
@@ -275,7 +277,7 @@ def main() -> None:
         "--data-path",
         type=Path,
         help="Directory containing student-mat.csv/student-por.csv, or a CSV path. "
-        "Downloads the official dataset when omitted.",
+             "Uses the bundled CSV, then downloads from KaggleHub when omitted.",
     )
     parser.add_argument(
         "--task",
@@ -294,7 +296,7 @@ def main() -> None:
     parser.add_argument("--folds", type=int, default=5)
     args = parser.parse_args()
 
-    data_path = args.data_path or download_student_dataset()
+    data_path = args.data_path or default_student_data_path(args.language)
     selected, scores, explanation = select_algorithm(
         data_path,
         task=args.task,
@@ -315,8 +317,10 @@ def main() -> None:
     print("\nLAYER 2: HYPERPARAMETER OPTIMIZATION")
     print(f"Next step: optimize the hyperparameters of {selected}.")
     print("Compare TPE/Optuna, Random Search, and Genetic Algorithm.")
-    scores.to_csv("student_algorithm_selection_results.csv", index=False)
-    print("\nSaved results to student_algorithm_selection_results.csv")
+    results_path = Path("artifacts/student_selection_results.csv")
+    results_path.parent.mkdir(parents=True, exist_ok=True)
+    scores.to_csv(results_path, index=False)
+    print(f"\nSaved results to {results_path}")
 
 
 if __name__ == "__main__":

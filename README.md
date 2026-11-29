@@ -1,136 +1,110 @@
-# Ames Housing Regression Benchmark
+# Student AutoML & HPO Platform
 
-This project starts with the official Kaggle **House Prices: Advanced Regression
-Techniques** dataset. The first milestone evaluates Ridge, Random Forest,
-XGBoost, and LightGBM using the same leakage-safe preprocessing and validation
-split.
+A single-repository Student Performance AutoML platform with a bundled local
+dataset, scikit-learn model selection, Optuna/TPE optimization, a FastAPI
+service, and a Streamlit dashboard. Local CSV files are used first; KaggleHub
+is only needed when the requested bundled dataset is unavailable.
 
-## Setup
+## Project layout
 
-```bash
-.venv/bin/pip install -r requirements.txt
+```text
+data/          Bundled student-por.csv (student-mat.csv is optional)
+src/           Dataset loading, cross-validation selection, and optimization
+backend/       FastAPI endpoints and in-memory background-job tracking
+frontend/      Streamlit dashboard
+artifacts/     Generated joblib models and optimization reports
+archive/       Older Telco Churn benchmark
 ```
 
-XGBoost and LightGBM require the macOS OpenMP runtime:
+## Install and run
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+On Debian-based Streamlit Cloud images, `packages.txt` installs `libgomp1` for
+LightGBM/XGBoost. On macOS, install the OpenMP runtime if required:
 
 ```bash
 brew install libomp
 ```
 
-Authenticate with Kaggle before downloading the competition files:
-
-```python
-import kagglehub
-
-kagglehub.login()
-```
-
-## Run the baseline experiment
-
-With Kaggle authentication configured:
+Run cross-validated model selection and local hyperparameter optimization:
 
 ```bash
-.venv/bin/python baseline.py
+python -m src.selection
+python -m src.optimization
 ```
 
-Or download the official files manually and provide the directory or
-`train.csv` directly:
+The CLI commands default to the bundled Portuguese dataset and do not contact
+Kaggle. Pass `--language math` and provide `data/student-mat.csv` to use the
+math records. Both commands accept `--data-path` for an alternate dataset.
+Optimization saves the fitted pipeline and trial summary in `artifacts/`.
+By default the optimizer runs 30 trials with 3-fold CV, a 20% holdout, prior
+grades enabled, and saves `artifacts/best_model.joblib`. For example:
 
 ```bash
-.venv/bin/python baseline.py --train-csv /path/to/competition/files
-```
-
-The script removes `Id`, separates `SalePrice`, splits the data, and fits
-imputation and encoding steps only on the training partition. Models train on
-`log1p(SalePrice)`; the report includes raw RMSE, log-RMSE, MAE, R², and
-training time. Results are saved to `baseline_results.csv`.
-
-## Student Performance benchmark
-
-The second benchmark uses the official Kaggle Student Performance dataset:
-`larsen0966/student-performance-data-set`. The loader supports the original
-`student-mat.csv` and `student-por.csv` files, which use semicolon delimiters.
-
-Inspect the Portuguese records after Kaggle authentication:
-
-```bash
-.venv/bin/python student_data.py --language portuguese
-```
-
-Inspect a manually downloaded dataset without Kaggle authentication:
-
-```bash
-.venv/bin/python student_data.py \
-  --data-path /path/to/student-performance-data-set \
-  --language portuguese
-```
-
-The loader supports both research conditions:
-
-- regression with `G1` and `G2` included when predicting `G3`
-- regression with `G1` and `G2` removed
-- binary classification using `G3 >= 10` as the pass label
-
-Run Layer 1 algorithm selection after downloading the Student dataset:
-
-```bash
-.venv/bin/python student_selection.py \
-  --data-path /path/to/student-performance-data-set \
-  --task regression \
-  --language math
-```
-
-For classification:
-
-```bash
-.venv/bin/python student_selection.py \
-  --data-path /path/to/student-performance-data-set \
-  --task classification \
-  --language math \
-  --without-prior-grades
-```
-
-The command evaluates Linear/Logistic Regression, Random Forest, SVM/SVR,
-XGBoost, and LightGBM with cross-validation. It prints the selected algorithm,
-the measured reason for selection, candidate metrics, and the Layer 2
-optimization handoff. Results are saved to
-`student_algorithm_selection_results.csv`.
-
-## Stage 4: hyperparameter optimization
-
-Optimize the Layer 1-selected Student regression algorithm with Optuna/TPE:
-
-```bash
-.venv/bin/python student_optimization.py --trials 30
-```
-
-For XGBoost explicitly:
-
-```bash
-.venv/bin/python student_optimization.py \
+python -m src.optimization \
   --algorithm XGBoost \
-  --trials 30
+  --optimizer optuna_tpe \
+  --n-trials 100 \
+  --cv-folds 5 \
+  --test-size 0.25 \
+  --no-include-prior-grades \
+  --random-state 7 \
+  --search-bounds '{"n_estimators":[100,500],"max_depth":[3,8],"learning_rate":[0.01,0.2],"reg_alpha":[0,5]}'
 ```
 
-The XGBoost search includes `n_estimators` (100-1000), `max_depth` (3-12),
-`learning_rate` (0.01-0.30), `subsample` (0.5-1.0), `colsample_bytree`
-(0.5-1.0), `min_child_weight` (1-10), `gamma` (0-5), `reg_alpha` (0-10),
-and `reg_lambda` (0-10). The output reports RMSE, MAE, R², number of trials,
-optimization time, and best objective value.
+Optimizer choices are `optuna_tpe`, `random_search`, and `genetic_algorithm`.
+The Python optimizer returns `(best_params, metrics, history)`; history has
+`trial_number`, `params`, and `objective_score` fields for convergence charts.
+The API includes these metrics and trial records in completed optimization
+jobs, and the dashboard plots the CV-RMSE convergence curve.
 
-## Telco Customer Churn benchmark
+## API and dashboard
 
-The Telco classification benchmark uses the local
-`WA_Fn-UseC_-Telco-Customer-Churn.csv` file. The loader removes the identifier,
-converts `TotalCharges` to numeric values, drops records where that conversion
-produces a missing value, and maps `Churn` from `No`/`Yes` to `0`/`1`.
-
-Run it with:
+Start the API from the repository root:
 
 ```bash
-.venv/bin/python churn_data.py \
-  /path/to/WA_Fn-UseC_-Telco-Customer-Churn.csv
+uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
-The command prints the cleaned shape, churn counts, dataset characteristics,
-and feature names.
+Available routes are `GET /health`, `POST /api/v1/select`,
+`POST /api/v1/optimize`, `GET /api/v1/jobs/{job_id}`, and
+`POST /api/v1/predict`. Optimization runs as a FastAPI background task,
+updates job progress and trial history, and supports Optuna TPE, Optuna random
+search, and a DEAP genetic algorithm. Prediction uses the latest saved model
+artifact. The included in-memory job tracker is intended for a single API
+worker; use a shared queue/store such as Redis before scaling to multiple
+workers.
+
+In another terminal, launch the dashboard:
+
+```bash
+streamlit run frontend/app.py
+```
+
+Set `API_BASE_URL` in Streamlit secrets or the environment when the API is not
+at `http://127.0.0.1:8000`. Copy `.env.example` to `.env` as a starting point.
+The dashboard offers dataset exploration, five-model benchmarking,
+background HPO with progress/convergence charts and downloadable results, and
+an interactive G3 predictor.
+
+## Deployment
+
+- **Render/Railway:** deploy the API from the repository root with
+  `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
+- **Streamlit Community Cloud:** select `frontend/app.py` as the entry point
+  and set `API_BASE_URL` to the deployed API URL in app secrets/environment.
+  The root `requirements.txt` and `packages.txt` install Python/system
+  dependencies.
+
+## Dataset
+
+`data/student-por.csv` is bundled for reliable offline/cloud execution. The
+original Student Performance data uses `G1`, `G2`, and `G3` as period/final
+grades. When a bundled file is absent, `src.data` can retrieve the dataset
+through KaggleHub; configure Kaggle credentials only if that fallback is
+needed.

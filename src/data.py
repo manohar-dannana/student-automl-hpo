@@ -4,16 +4,33 @@ import argparse
 from pathlib import Path
 from typing import Literal
 
-import kagglehub
 import pandas as pd
-from kagglehub.exceptions import UnauthenticatedError
 
 STUDENT_DATASET = "larsen0966/student-performance-data-set"
 LANGUAGES = ("math", "portuguese")
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+
+
+def default_student_data_path(language: str) -> Path:
+    """Prefer the bundled CSV, falling back to KaggleHub when it is absent."""
+    expected_name = {
+        "math": "student-mat.csv",
+        "portuguese": "student-por.csv",
+    }.get(language)
+    if expected_name is None:
+        raise ValueError(f"language must be one of {LANGUAGES}, got {language!r}")
+
+    local_file = DATA_DIR / expected_name
+    if local_file.is_file():
+        return local_file
+    return download_student_dataset()
 
 
 def download_student_dataset() -> Path:
     """Download the official Kaggle Student Performance dataset."""
+    import kagglehub
+    from kagglehub.exceptions import UnauthenticatedError
+
     try:
         return Path(kagglehub.dataset_download(STUDENT_DATASET))
     except UnauthenticatedError as exc:
@@ -53,10 +70,12 @@ def find_student_file(data_path: str | Path, language: str) -> Path:
 
 
 def load_student_data(
-    data_path: str | Path,
-    language: Literal["math", "portuguese"] = "math",
+        data_path: str | Path | None = None,
+        language: Literal["math", "portuguese"] = "math",
 ) -> pd.DataFrame:
     """Load the original semicolon-delimited UCI student records."""
+    if data_path is None:
+        data_path = default_student_data_path(language)
     file_path = find_student_file(data_path, language)
     # The original UCI files are semicolon-delimited, while some Kaggle
     # mirrors export the same records as comma-delimited CSV.
@@ -72,8 +91,8 @@ def load_student_data(
 
 
 def make_regression_data(
-    data: pd.DataFrame,
-    include_prior_grades: bool = True,
+        data: pd.DataFrame,
+        include_prior_grades: bool = True,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Create regression features and the G3 target."""
     X = data.drop(columns=["G3"]).copy()
@@ -83,9 +102,9 @@ def make_regression_data(
 
 
 def make_classification_data(
-    data: pd.DataFrame,
-    pass_mark: int = 10,
-    include_prior_grades: bool = True,
+        data: pd.DataFrame,
+        pass_mark: int = 10,
+        include_prior_grades: bool = True,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Create binary pass/fail labels from the final grade G3."""
     X, _ = make_regression_data(data, include_prior_grades)
@@ -117,7 +136,7 @@ def main() -> None:
     parser.add_argument(
         "--data-path",
         type=Path,
-        help="Dataset directory or CSV file. Downloads from Kaggle when omitted.",
+        help="Dataset directory or CSV file. Uses bundled data, then KaggleHub.",
     )
     parser.add_argument(
         "--language",
@@ -127,7 +146,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    dataset_path = args.data_path or download_student_dataset()
+    dataset_path = args.data_path or default_student_data_path(args.language)
     data = load_student_data(dataset_path, args.language)
     X_with, _ = make_regression_data(data, include_prior_grades=True)
     X_without, _ = make_regression_data(data, include_prior_grades=False)

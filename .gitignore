@@ -7,6 +7,7 @@ venv/
 env/
 .env
 .env.*
+!.env.example
 
 # Generated experiment outputs
 baseline_results.csv
@@ -14,5 +15,11 @@ baseline_results.csv
 # Local dataset downloads
 train.csv
 test.csv
-student-mat.csv
-student-por.csv
+
+# Local deployment secrets and job stores
+.streamlit/secrets.toml
+*.db
+
+# Generated model and experiment artifacts
+artifacts/*
+!artifacts/.gitkeep
