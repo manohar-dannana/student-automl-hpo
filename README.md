@@ -94,7 +94,14 @@ an interactive G3 predictor.
 
 ## Deployment
 
-- **Render/Railway:** deploy the API from the repository root with
+- **Render:** create a Blueprint from this repository using `render.yaml`, or
+  create a Python web service with build command
+  `pip install -r requirements.txt`, start command
+  `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, and environment
+  variable `PYTHON_VERSION=3.12.7`. The `/health` route is configured as the
+  service health check. Free instances may sleep when idle and take time to
+  wake on their next request.
+- **Railway:** deploy the API from the repository root with
   `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
 - **Streamlit Community Cloud:** select `frontend/app.py` as the entry point
   and set `API_BASE_URL` to the deployed API URL in app secrets/environment.
