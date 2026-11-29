@@ -70,7 +70,7 @@ def api_request(
     method: str,
     endpoint: str,
     *,
-    timeout: float = 30.0,
+    timeout: float = 90.0,
     **kwargs: Any,
 ) -> dict[str, Any] | None:
     try:
@@ -380,7 +380,7 @@ def render_job_progress() -> None:
     ):
         result = cached
     else:
-        result = api_request("GET", f"/jobs/{job_id}", timeout=10.0)
+        result = api_request("GET", f"/jobs/{job_id}", timeout=90.0)
         if result is None:
             return
         st.session_state["optimization_job_response"] = result
@@ -487,7 +487,7 @@ with optimization_tab:
         accepted = api_request(
             "POST",
             "/optimize",
-            timeout=15.0,
+            timeout=90.0,
             json={
                 "algorithm": algorithm,
                 "optimizer": optimizer,

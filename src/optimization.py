@@ -270,8 +270,8 @@ def make_estimator(
         configured = {
             "objective": "reg:squarederror",
             "random_state": random_state,
-            "n_jobs": -1,
             **parameters,
+            "n_jobs": 1,
         }
         return XGBRegressor(**configured)
     if algorithm == "LightGBM":
@@ -280,13 +280,13 @@ def make_estimator(
         configured = {
             "objective": "regression",
             "random_state": random_state,
-            "n_jobs": -1,
             "verbosity": -1,
             **parameters,
+            "n_jobs": 1,
         }
         return LGBMRegressor(**configured)
     if algorithm == "Random Forest":
-        configured = {"random_state": random_state, "n_jobs": -1, **parameters}
+        configured = {"random_state": random_state, **parameters, "n_jobs": 1}
         return RandomForestRegressor(**configured)
     if algorithm == "SVR":
         from sklearn.svm import SVR

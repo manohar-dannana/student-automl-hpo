@@ -127,14 +127,26 @@ def predict(request: PredictionRequest) -> PredictionResponse:
     if request.artifact is None:
         saved_models = list(artifact_dir.glob("*.joblib"))
         if not saved_models:
-            raise HTTPException(status_code=404, detail="No saved model found")
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "No saved model is available. Run an optimization job first; "
+                    "Render's local filesystem may be cleared after a restart."
+                ),
+            )
         model_path = max(saved_models, key=lambda path: path.stat().st_mtime).resolve()
     else:
         model_path = (artifact_dir / request.artifact).resolve()
         if model_path.parent != artifact_dir or model_path.suffix != ".joblib":
             raise HTTPException(status_code=400, detail="Invalid model artifact name")
     if not model_path.is_file():
-        raise HTTPException(status_code=404, detail="Model artifact not found")
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The requested model artifact is unavailable. Run an optimization "
+                "job first; Render's local filesystem may be cleared after a restart."
+            ),
+        )
 
     model = joblib.load(model_path)
     try:

@@ -70,7 +70,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
         models: dict[str, object] = {
             "Linear Regression": LinearRegression(),
             "Random Forest": RandomForestRegressor(
-                n_estimators=250, random_state=random_state, n_jobs=-1
+                n_estimators=250, random_state=random_state, n_jobs=1
             ),
             "SVR": SVR(C=10.0, epsilon=0.1, kernel="rbf"),
         }
@@ -80,7 +80,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
                 max_iter=2000, random_state=random_state
             ),
             "Random Forest": RandomForestClassifier(
-                n_estimators=250, random_state=random_state, n_jobs=-1
+                n_estimators=250, random_state=random_state, n_jobs=1
             ),
             "SVM": SVC(
                 C=10.0,
@@ -99,7 +99,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
                 learning_rate=0.05,
                 max_depth=3,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
             )
         else:
             from xgboost import XGBClassifier
@@ -111,7 +111,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
                 max_depth=3,
                 eval_metric="logloss",
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
             )
     except ImportError as exc:
         raise ImportError(
@@ -129,7 +129,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
                 learning_rate=0.05,
                 num_leaves=31,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
                 verbosity=-1,
             )
         else:
@@ -141,7 +141,7 @@ def candidate_models(task: Task, random_state: int) -> dict[str, object]:
                 learning_rate=0.05,
                 num_leaves=31,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
                 verbosity=-1,
             )
     except ImportError as exc:

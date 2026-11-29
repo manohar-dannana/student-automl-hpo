@@ -78,7 +78,10 @@ updates job progress and trial history, and supports Optuna TPE, Optuna random
 search, and a DEAP genetic algorithm. Prediction uses the latest saved model
 artifact. The included in-memory job tracker is intended for a single API
 worker; use a shared queue/store such as Redis before scaling to multiple
-workers.
+workers. Render's free service filesystem is ephemeral, so prediction may ask
+you to run optimization again after a restart clears saved model artifacts.
+The dashboard waits up to 90 seconds for backend requests to allow for a
+Render cold start; the UI defaults to 15 optimization trials.
 
 In another terminal, launch the dashboard:
 
